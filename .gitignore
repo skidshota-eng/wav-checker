@@ -1,0 +1,2 @@
+# Generated test WAV files (recreate with test/gen_wavs.py)
+test/*.wav

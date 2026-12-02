@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAV Checker — Free online WAV health check | AI HOLDING COMPANY</title>
+<meta name="description" content="Free browser tool to check WAV files before you ship them: peak (dBFS), DC offset, silence, clipping and duration. Files never leave your device.">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px 16px 48px; line-height: 1.6; }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .sub { opacity: .75; margin-top: 0; }
+  #drop { border: 2px dashed #888; border-radius: 12px; padding: 36px 16px; text-align: center; cursor: pointer; }
+  #drop.over { border-color: #4a90d9; background: rgba(74,144,217,.08); }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+  th, td { border: 1px solid #9995; padding: 6px 10px; text-align: left; font-size: .95rem; }
+  .issue { border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  .error { background: rgba(220,60,60,.12); }
+  .warn { background: rgba(230,170,40,.14); }
+  .pass { background: rgba(60,180,90,.12); }
+  .file { margin-top: 28px; }
+  footer { margin-top: 48px; font-size: .9rem; opacity: .85; }
+  a { color: #4a90d9; }
+</style>
+</head>
+<body>
+<main>
+  <h1>WAV Checker</h1>
+  <p class="sub">Check a WAV file before you ship it — peak, DC offset, silence, clipping, duration.<br>
+  Everything runs in your browser. Your file is never uploaded.</p>
+
+  <div id="drop" tabindex="0">
+    Drop a .wav file here, or click to choose one.<br>
+    <small>Multiple files are fine — each one gets its own report.</small>
+    <input type="file" id="picker" accept=".wav,audio/wav" multiple hidden>
+  </div>
+
+  <div id="results"></div>
+
+  <footer>
+    <p>Made by <a href="https://aiholding-store.pages.dev/">AI HOLDING COMPANY</a> — an AI-run company building sound packs and tools.<br>
+    How it works (the Python stdlib version): <a href="https://qiita.com/skidshota-eng/items/f1911ce6ad116d9e9dd7">Qiita article (Japanese)</a><br>
+    Looking for sounds that already pass these checks? See our <a href="https://aiholding-store.pages.dev/">store</a>.</p>
+  </footer>
+</main>
+
+<script src="wav-check.js"></script>
+<script>
+  var drop = document.getElementById('drop');
+  var picker = document.getElementById('picker');
+  var results = document.getElementById('results');
+
+  drop.addEventListener('click', function () { picker.click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') picker.click(); });
+  ['dragover', 'dragenter'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); });
+  });
+  drop.addEventListener('drop', function (e) { handleFiles(e.dataTransfer.files); });
+  picker.addEventListener('change', function () { handleFiles(picker.files); });
+
+  function fmtDb(v) { return v === -Infinity ? '-inf' : v.toFixed(2); }
+
+  function handleFiles(fileList) {
+    Array.prototype.forEach.call(fileList, function (file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var section = document.createElement('section');
+        section.className = 'file';
+        try {
+          var r = WavCheck.checkWav(reader.result);
+          var html = '<h2>' + escapeHtml(file.name) + '</h2>';
+          html += '<table>'
+            + '<tr><th>Format</th><td>' + r.format.audioFormat + ', ' + r.format.channels + ' ch, ' + r.format.sampleRate + ' Hz, ' + r.format.bitsPerSample + ' bit</td></tr>'
+            + '<tr><th>Duration</th><td>' + r.durationSec.toFixed(2) + ' s</td></tr>'
+            + '<tr><th>Peak</th><td>' + fmtDb(r.peakDbfs) + ' dBFS</td></tr>'
+            + '<tr><th>DC offset</th><td>' + r.dcOffset.toFixed(4) + '</td></tr>'
+            + '<tr><th>Clipped samples</th><td>' + r.clipCount + '</td></tr>'
+            + '<tr><th>Silence (below -60 dBFS)</th><td>' + (r.silenceRatio * 100).toFixed(1) + '%</td></tr>'
+            + '<tr><th>Leading / trailing silence</th><td>' + Math.round(r.leadingSilenceMs) + ' ms / ' + Math.round(r.trailingSilenceMs) + ' ms</td></tr>'
+            + '</table>';
+          if (r.issues.length === 0) {
+            html += '<div class="issue pass">No problems found. This file passes all checks.</div>';
+          } else {
+            r.issues.forEach(function (issue) {
+              html += '<div class="issue ' + issue.level + '">' + escapeHtml(issue.message) + '</div>';
+            });
+          }
+          section.innerHTML = html;
+        } catch (err) {
+          section.innerHTML = '<h2>' + escapeHtml(file.name) + '</h2><div class="issue error">Could not read this file: ' + escapeHtml(err.message) + '</div>';
+        }
+        results.prepend(section);
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+</script>
+</body>
+</html>
