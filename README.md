@@ -2,6 +2,8 @@
 
 A free, dependency-free tool to check WAV files **before you ship them** — peak level, DC offset, silence, clipping and duration.
 
+**Live demo: https://skidshota-eng.github.io/wav-checker/**
+
 - **Web version:** open `index.html` in a browser (or host it anywhere static, e.g. GitHub Pages). Files are checked locally in the browser and never uploaded.
 - **Library:** `wav-check.js` is a single file with no dependencies. It runs in the browser and in Node (`require('./wav-check.js')`).
 
