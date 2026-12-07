@@ -50,3 +50,7 @@ write_wav("dc.wav", sine(440, 1.0, 0.4, dc=0.1))
 write_wav("silent.wav", [0.0] * SR)
 # Too quiet: peak around -40 dBFS
 write_wav("quiet.wav", sine(440, 1.0, 0.01))
+# Single full-scale sample: a peak, NOT clipping (no consecutive run)
+_peak = sine(440, 1.0, 0.5)
+_peak[len(_peak) // 2] = 1.0
+write_wav("peak.wav", _peak)

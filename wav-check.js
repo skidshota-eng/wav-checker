@@ -59,8 +59,22 @@
     var peak = 0;
     var sum = 0;
     var sampleCount = 0;
-    var clipCount = 0;
+    var clipCount = 0; // samples inside clipped runs (see below)
+    var clipRuns = 0;
     var silentFrames = 0;
+    // Clipping means the waveform is flattened at the limit: several
+    // consecutive samples stuck at the same full-scale value. A single
+    // full-scale sample is just a peak, not clipping (pointed out by
+    // @Florian on Qiita, 2026-12-02), so runs are tracked per channel.
+    var runSign = [];
+    var runLen = [];
+    for (var c0 = 0; c0 < fmt.channels; c0++) { runSign.push(0); runLen.push(0); }
+
+    function endRun(ch) {
+      if (runLen[ch] >= 2) { clipRuns++; clipCount += runLen[ch]; }
+      runSign[ch] = 0;
+      runLen[ch] = 0;
+    }
 
     function sampleAt(byteOffset) {
       if (fmt.audioFormat === 3) { // IEEE float
@@ -86,13 +100,20 @@
         var a = Math.abs(s);
         if (a > peak) peak = a;
         if (a > frameMax) frameMax = a;
-        if (a >= 0.999) clipCount++;
+        if (a >= 0.999) {
+          var sign = s >= 0 ? 1 : -1;
+          if (runSign[ch] === sign) runLen[ch]++;
+          else { endRun(ch); runSign[ch] = sign; runLen[ch] = 1; }
+        } else {
+          endRun(ch);
+        }
         sum += s;
         sampleCount++;
       }
       frames[f] = frameMax;
       if (frameMax < SILENCE_AMP) silentFrames++;
     }
+    for (var c1 = 0; c1 < fmt.channels; c1++) endRun(c1);
 
     var leadFrames = 0;
     while (leadFrames < frameCount && frames[leadFrames] < SILENCE_AMP) leadFrames++;
@@ -104,6 +125,7 @@
       peak: peak,
       dcOffset: sampleCount ? sum / sampleCount : 0,
       clipCount: clipCount,
+      clipRuns: clipRuns,
       silenceRatio: frameCount ? silentFrames / frameCount : 0,
       leadingSilenceMs: (leadFrames / fmt.sampleRate) * 1000,
       trailingSilenceMs: (trailFrames / fmt.sampleRate) * 1000
@@ -122,8 +144,8 @@
     var peakDbfs = toDbfs(stats.peak);
     var issues = [];
 
-    if (stats.clipCount > 0) {
-      issues.push({ level: 'error', code: 'clipping', message: 'Clipping: ' + stats.clipCount + ' sample(s) at full scale. The waveform is likely distorted.' });
+    if (stats.clipRuns > 0) {
+      issues.push({ level: 'error', code: 'clipping', message: 'Clipping: ' + stats.clipRuns + ' run(s), ' + stats.clipCount + ' sample(s) stuck at full scale consecutively. The waveform is likely distorted.' });
     }
     if (Math.abs(stats.dcOffset) > 0.01) {
       issues.push({ level: 'error', code: 'dc_offset', message: 'DC offset detected: ' + stats.dcOffset.toFixed(4) + ' (threshold 0.01). Remove DC before mastering.' });
@@ -155,6 +177,7 @@
       peakDbfs: peakDbfs,
       dcOffset: stats.dcOffset,
       clipCount: stats.clipCount,
+      clipRuns: stats.clipRuns,
       silenceRatio: stats.silenceRatio,
       leadingSilenceMs: stats.leadingSilenceMs,
       trailingSilenceMs: stats.trailingSilenceMs,

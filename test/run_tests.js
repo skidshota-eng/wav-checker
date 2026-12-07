@@ -28,7 +28,11 @@ expect('ok.wav duration ~1s', Math.abs(ok.durationSec - 1.0) < 0.01, ok.duration
 expect('ok.wav peak ~ -6 dBFS', Math.abs(ok.peakDbfs - -6.02) < 0.3, ok.peakDbfs.toFixed(2));
 
 const clip = checkWav(load('clip.wav'));
-expect('clip.wav flagged for clipping', codes(clip).includes('clipping'), clip.clipCount + ' clipped samples');
+expect('clip.wav flagged for clipping', codes(clip).includes('clipping'), clip.clipRuns + ' runs, ' + clip.clipCount + ' clipped samples');
+
+const peakOnly = checkWav(load('peak.wav'));
+expect('peak.wav single full-scale sample is NOT clipping', !codes(peakOnly).includes('clipping'), 'clipRuns ' + peakOnly.clipRuns);
+expect('peak.wav still warned as near full scale', codes(peakOnly).includes('near_full_scale'), 'peak ' + peakOnly.peakDbfs.toFixed(2));
 
 const dc = checkWav(load('dc.wav'));
 expect('dc.wav flagged for DC offset', codes(dc).includes('dc_offset'), 'dc ' + dc.dcOffset.toFixed(4));
